@@ -21,12 +21,12 @@ Une mini-extension **personnelle** qui :
 
 ## Arborescence
 
-gemini-resumeur/
-├─ manifest.json
-├─ popup.html
-├─ popup.js
-├─ config.sample.js ← copie/renomme en config.js et remplis ta clé
-└─ README.md
+gemini-resumeur/  
+├─ manifest.json  
+├─ popup.html  
+├─ popup.js  
+├─ config.sample.js ← copie/renomme en config.js et remplis ta clé  
+└─ README.md  
 
 ---
 
