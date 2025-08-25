@@ -6,6 +6,16 @@
   "permissions": ["activeTab", "scripting", "clipboardWrite"],
   "action": {
     "default_title": "Résumer la sélection avec Gemini",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+	"default_icon": {
+      "16": "resumeur16.png",
+      "48": "resumeur48.png",
+      "128": "resumeur128.png"
+    }
+  },
+    "icons": {
+    "16": "resumeur16.png",
+    "48": "resumeur48.png",
+    "128": "resumeur128.png"
   }
 }
