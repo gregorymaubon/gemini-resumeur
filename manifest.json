@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Résumé avec Gemini",
+  "version": "1.1.0",
+  "description": "Résume en un paragraphe (FR) le texte sélectionné dans la page, via Gemini.",
+  "permissions": ["activeTab", "scripting", "clipboardWrite"],
+  "action": {
+    "default_title": "Résumer la sélection avec Gemini",
+    "default_popup": "popup.html"
+  }
+}
