@@ -3,7 +3,7 @@ Résumé avec Gemini – Extension Chrome - utilisation personnelle uniquement
 
 Une mini-extension **personnelle** qui :
 - lit le **texte sélectionné** dans l’onglet actif,
-- demande à **Gemini** (Google AI) un **résumé en un seul paragraphe en français**, personnalisable.
+- demande à **Gemini** (Google AI) un **résumé en un seul paragraphe en français** (base), prompt personnalisable.
 - l’affiche dans le **popup**, avec un bouton **Copier**. 
 
 > ⚠️ Cette version met la **clé API en clair côté client** (usage perso uniquement).
@@ -52,7 +52,7 @@ Tout est centralisé dans `config.js` (chargé avant `popup.js`) :
 - `API_KEY` : ta clé Gemini **(obligatoire)**.
 - `MODEL` : ex. `gemini-2.5-flash`.
 - `TEMPERATURE` : 0.3 par défaut (résumés plus contrôlés).
-- `PROMPT_TEMPLATE` : le texte du prompt où `__TEXT__` sera remplacé par ta sélection.
+- `PROMPT_TEMPLATE` : le texte du prompt où `__TEXT__` sera remplacé par ta sélection. **=> penser à modifier le prompt pour un résumé adapté**.
 - `MAX_CHARS` : 0 (= pas de limite) ou un entier pour tronquer la sélection.
 
 ---
