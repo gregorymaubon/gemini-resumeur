@@ -1,43 +1,48 @@
-/**
- * popup.js
+/*
+ * popup.js (v1.2)
  * --------
- * Logique d'interface :
- *  - lit la sélection de l’onglet actif via chrome.scripting.executeScript
- *  - construit un prompt à partir du template (config.js)
- *  - appelle l’API REST Gemini :generateContent avec la clé en clair (usage perso)
- *  - affiche le résumé en 1 paragraphe
- *  - bouton "Copier" -> presse-papiers
- *
- * ⚠️ Pages spéciales (chrome://, Web Store, PDF interne, etc.) n’autorisent
- *    pas toujours l’injection de script ; un message l’indiquera.
+ * Enriched interface logic:
+ *  - Gemini Streaming (real-time results)
+ *  - Local History (last 10 summaries)
+ *  - Token usage tracking (sent/received)
  */
 
-// Raccourcis DOM
 const $ = (id) => document.getElementById(id);
+
+// DOM Elements
 const statusEl = $("status");
 const outputEl = $("output");
 const selectionRawEl = $("selectionRaw");
+const historyBtn = $("toggleHistory");
+const historyContainer = $("historyContainer");
+const historyList = $("historyList");
+const usageEl = $("usage");
+const tokensSentEl = $("tokensSent");
+const tokensReceivedEl = $("tokensReceived");
 
-// Lecture de la config globale injectée par config.js
+// Config
 const CFG = (window && window.GEMINI_CONFIG) || {};
 const API_KEY = CFG.API_KEY;
-const MODEL = CFG.MODEL || "gemini-2.5-flash";
+const MODEL = CFG.MODEL || "gemini-2.0-flash";
 const TEMPERATURE = typeof CFG.TEMPERATURE === "number" ? CFG.TEMPERATURE : 0.3;
 const PROMPT_TEMPLATE = CFG.PROMPT_TEMPLATE || "__TEXT__";
 const MAX_CHARS = Number(CFG.MAX_CHARS || 0);
 
-// Sanity check minimal : clé présente
-if (!API_KEY || API_KEY.includes("VOTRE_CLE_API_GEMINI_ICI")) {
-  // Message visible si la clé n’a pas été renseignée
-  document.addEventListener("DOMContentLoaded", () => {
-    statusEl.textContent = "⛔ Ajoute ta clé API dans config.js puis recharge l’extension.";
-  });
-}
+let currentSelection = "";
+let abortController = null;
+
+// Initialization
+document.addEventListener("DOMContentLoaded", () => {
+  if (!API_KEY || API_KEY.includes("VOTRE_CLE_API_GEMINI_ICI")) {
+    statusEl.textContent = "⛔ Please add your API key in config.js.";
+    return;
+  }
+  loadHistory();
+  runSummarizeFlow(true);
+});
 
 /**
- * Récupère la sélection texte dans l’onglet actif.
- * - Utilise window.getSelection() côté page.
- * - Fallback : sélection d’un <textarea>/<input>.
+ * Reads the text selection in the active tab.
  */
 async function getPageSelection() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -61,107 +66,196 @@ async function getPageSelection() {
     });
     return (result || "").toString();
   } catch {
-    // Ex. pages restreintes
     return "";
   }
 }
 
 /**
- * Construit le prompt final en remplaçant __TEXT__ dans le template.
- * Si MAX_CHARS > 0, tronque la sélection avant insertion.
+ * Streaming Gemini API call.
  */
-function buildPromptFromTemplate(rawText) {
-  const text = (rawText || "").toString();
-  const sliced = MAX_CHARS > 0 ? text.slice(0, MAX_CHARS) : text;
-  return PROMPT_TEMPLATE.replace("__TEXT__", sliced);
-}
+async function* streamGemini(prompt) {
+  if (abortController) abortController.abort();
+  abortController = new AbortController();
 
-/**
- * Appelle l’API Gemini en REST (v1beta) pour obtenir le résumé.
- * - Envoie 1 message "text" (prompt) avec temperature faible.
- * - Récupère le premier candidat et renvoie son contenu texte.
- */
-async function callGemini(prompt) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+  const url = `https://generativelanguage.googleapis.com/v1/models/${MODEL}:streamGenerateContent?alt=sse`;
 
-  const body = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: TEMPERATURE }
-  };
-
-  const resp = await fetch(url, {
+  const response = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "x-goog-api-key": API_KEY
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: TEMPERATURE }
+    }),
+    signal: abortController.signal
   });
 
-  // Tentative de parsing JSON quelle que soit la réponse
-  const data = await resp.json().catch(() => ({}));
-
-  if (!resp.ok) {
-    // Erreur typée (quota, clé invalide, etc.)
-    const msg = data?.error?.message || JSON.stringify(data) || `HTTP ${resp.status}`;
-    throw new Error(`Gemini: ${msg}`);
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const errMsg = errorData?.error?.message || response.statusText;
+    throw new Error(`Gemini: ${errMsg}`);
   }
 
-  // Récupération du texte du premier candidat
-  const summary = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  return summary.trim();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+
+    if (value) {
+      const chunk = decoder.decode(value, { stream: true });
+      buffer += chunk;
+
+      let lines = buffer.split(/\n+/);
+      buffer = lines.pop() || "";
+
+      for (let line of lines) {
+        line = line.trim();
+        if (!line || !line.startsWith("data: ")) continue;
+
+        try {
+          const rawJson = line.replace("data: ", "").trim();
+          const json = JSON.parse(rawJson);
+
+          if (json?.candidates?.[0]?.finishReason === "SAFETY") {
+            yield "⚠️ [Content blocked by safety filters]";
+            return;
+          }
+
+          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          const usage = json?.usageMetadata;
+          if (text || usage) yield { text, usage };
+        } catch (e) {
+          console.warn("Parse error:", e);
+        }
+      }
+    }
+
+    if (done) {
+      if (buffer.trim().startsWith("data: ")) {
+        try {
+          const json = JSON.parse(buffer.trim().replace("data: ", ""));
+          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          const usage = json?.usageMetadata;
+          if (text || usage) yield { text, usage };
+        } catch (e) { }
+      }
+      break;
+    }
+  }
 }
 
 /**
- * Chaîne complète : lit la sélection, construit le prompt, appelle Gemini,
- * affiche le résumé dans le popup.
+ * Main summary flow.
  */
 async function runSummarizeFlow(auto = false) {
   try {
-    statusEl.textContent = auto ? "Lecture de la sélection…" : "Traitement…";
-    outputEl.hidden = true;
+    statusEl.textContent = auto ? "Reading selection..." : "Processing...";
+    outputEl.hidden = false;
     outputEl.textContent = "";
 
     const sel = await getPageSelection();
-    selectionRawEl.value = sel; // debug caché
-    if (!sel || sel.trim().length === 0) {
-      statusEl.textContent = "Aucune sélection détectée. Sélectionne du texte dans la page, puis clique « Résumer ».";
+    currentSelection = sel.trim();
+    selectionRawEl.value = currentSelection;
+
+    if (!currentSelection) {
+      statusEl.textContent = "No selection detected.";
       return;
     }
 
-    statusEl.textContent = "Appel à Gemini…";
-    const prompt = buildPromptFromTemplate(sel.trim());
-    const summary = await callGemini(prompt);
+    statusEl.textContent = "Writing...";
+    const prompt = PROMPT_TEMPLATE.replace("__TEXT__", MAX_CHARS > 0 ? currentSelection.slice(0, MAX_CHARS) : currentSelection);
 
-    outputEl.textContent = summary || "(Résumé vide)";
-    outputEl.hidden = false;
+    let fullSummary = "";
+    usageEl.hidden = true;
+
+    for await (const { text, usage } of streamGemini(prompt)) {
+      if (text) {
+        fullSummary += text;
+        outputEl.textContent = fullSummary;
+      }
+      if (usage) {
+        usageEl.hidden = false;
+        tokensSentEl.textContent = usage.promptTokenCount || 0;
+        tokensReceivedEl.textContent = usage.candidatesTokenCount || 0;
+      }
+    }
+
     statusEl.textContent = "";
+    saveToHistory(fullSummary);
   } catch (e) {
+    if (e.name === 'AbortError') return;
     statusEl.textContent = e?.message || String(e);
   }
 }
 
-/** Bouton : relire la sélection courante sans appeler l’API */
-$("refreshSel").addEventListener("click", () => runSummarizeFlow(true));
+/**
+ * History: Save summary.
+ */
+async function saveToHistory(summary) {
+  if (!summary) return;
+  chrome.storage.local.get({ history: [] }, (data) => {
+    let history = data.history;
+    const newItem = {
+      date: new Date().toLocaleString('en-US'),
+      summary: summary,
+      timestamp: Date.now()
+    };
+    history.unshift(newItem);
+    if (history.length > 10) history = history.slice(0, 10);
+    chrome.storage.local.set({ history }, () => {
+      displayHistory(history);
+    });
+  });
+}
 
-/** Bouton : exécuter un résumé immédiatement */
-$("summarize").addEventListener("click", () => runSummarizeFlow(false));
+/**
+ * History: Load and display.
+ */
+function loadHistory() {
+  chrome.storage.local.get({ history: [] }, (data) => {
+    displayHistory(data.history);
+  });
+}
 
-/** Bouton : copie du résultat vers le presse-papiers */
-$("copy").addEventListener("click", async () => {
-  try {
-    const txt = outputEl.hidden ? "" : outputEl.textContent;
-    if (!txt) {
-      statusEl.textContent = "Rien à copier.";
-      return;
-    }
-    await navigator.clipboard.writeText(txt);
-    statusEl.textContent = "Résumé copié ✅";
-    setTimeout(() => (statusEl.textContent = ""), 1500);
-  } catch {
-    statusEl.textContent = "Impossible de copier.";
+function displayHistory(history) {
+  historyList.innerHTML = "";
+  if (history.length === 0) {
+    historyList.innerHTML = "<div class='muted'>No history.</div>";
+    return;
   }
-});
+  history.forEach((item) => {
+    const div = document.createElement("div");
+    div.className = "history-item";
+    div.innerHTML = `
+      <span class="history-date">${item.date}</span>
+      <div class="history-preview">${item.summary}</div>
+    `;
+    div.onclick = () => {
+      outputEl.textContent = item.summary;
+      outputEl.hidden = false;
+      historyContainer.hidden = true;
+      statusEl.textContent = "Summary loaded from history.";
+    };
+    historyList.appendChild(div);
+  });
+}
 
-/** Au chargement du popup : tentative automatique avec la sélection active */
-document.addEventListener("DOMContentLoaded", () => runSummarizeFlow(true));
+// Event Listeners
+$("refreshSel").onclick = () => runSummarizeFlow(true);
+$("summarize").onclick = () => runSummarizeFlow(false);
+$("copy").onclick = async () => {
+  const text = outputEl.textContent;
+  if (!text) return;
+  await navigator.clipboard.writeText(text);
+  const oldText = statusEl.textContent;
+  statusEl.textContent = "Copied!";
+  setTimeout(() => statusEl.textContent = oldText, 1500);
+};
+
+historyBtn.onclick = () => {
+  historyContainer.hidden = !historyContainer.hidden;
+};
