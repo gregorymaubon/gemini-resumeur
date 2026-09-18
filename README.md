@@ -3,8 +3,9 @@ Résumé avec Gemini – Extension Chrome - utilisation personnelle uniquement
 
 Une mini-extension **personnelle** qui :
 - lit le **texte sélectionné** dans l’onglet actif,
-- demande à **Gemini** (Google AI) un **résumé en un seul paragraphe en français** (base), prompt personnalisable.
-- l’affiche dans le **popup**, avec un bouton **Copier**. 
+- permet de choisir la **langue du résumé** (🇫🇷 **Français** ou 🇬🇧 **Anglais**) via des boutons bascules dans l'en-tête,
+- demande à **Gemini** (Google AI) un résumé sous forme de paragraphe rédigé selon un rôle de journaliste expérimenté, avec streaming en temps réel,
+- l’affiche dans le **popup**, avec un bouton **Copier**, le suivi des tokens et un historique des 10 derniers résumés.
 
 > ⚠️ Cette version met la **clé API en clair côté client** (usage perso uniquement).
 > Pour une utilisation publique, utilise un **proxy serveur** et ne stocke pas la clé dans l’extension.
@@ -15,7 +16,8 @@ Une mini-extension **personnelle** qui :
 
 - **Manifest V3**, aucun background ni content script permanents.
 - Le popup appelle `chrome.scripting.executeScript` pour récupérer la sélection.
-- L’appel réseau se fait en REST vers `.../models/<MODEL>:generateContent` avec l’en-tête `x-goog-api-key`.
+- L’appel réseau se fait en streaming SSE vers `.../models/<MODEL>:streamGenerateContent` avec l’en-tête `x-goog-api-key`.
+- La préférence de langue est automatiquement conservée via `chrome.storage.local`.
 
 ---
 
@@ -26,6 +28,7 @@ gemini-resumeur/
 ├─ popup.html  
 ├─ popup.js  
 ├─ config.sample.js ← copie/renomme en config.js et remplis ta clé  
+├─ CHANGELOG.md  
 └─ README.md  
 
 ---
@@ -33,13 +36,15 @@ gemini-resumeur/
 ## Installation
 
 1. Télécharge/clone ce dossier.
-2. **Copie** `config.sample.js` en `config.js` et **édite** la clé API et, si souhaité, le modèle / prompt.
+2. **Copie** `config.sample.js` en `config.js` et **édite** la clé API et, si souhaité, le modèle / prompts.
 3. Ouvre Chrome → `chrome://extensions/` → active **Mode développeur**.
 4. Clique **Charger l’extension non empaquetée** → choisis le dossier.
 5. Sur une page web, **sélectionne** du texte → ouvre le **popup** de l’extension :
+   - *Choix de langue* : Bascule entre 🇫🇷 FR et 🇬🇧 EN.
    - *Relire la sélection* : recharge la sélection courante.
-   - *Résumer* : envoie à Gemini et affiche le paragraphe.
+   - *Résumer* : envoie à Gemini et affiche le résumé en direct.
    - *Copier* : copie le résumé.
+   - *Historique (⌛)* : affiche les 10 derniers résumés générés avec le badge de langue.
 
 > Remarque : sur certaines pages (ex. `chrome://`, Web Store, quelques PDFs internes), la sélection ne peut pas être lue.
 
@@ -50,9 +55,11 @@ gemini-resumeur/
 Tout est centralisé dans `config.js` (chargé avant `popup.js`) :
 
 - `API_KEY` : ta clé Gemini **(obligatoire)**.
-- `MODEL` : ex. `gemini-2.5-flash`.
+- `MODEL` : ex. `gemini-3.1-flash-lite` ou `gemini-2.5-flash`.
 - `TEMPERATURE` : 0.3 par défaut (résumés plus contrôlés).
-- `PROMPT_TEMPLATE` : le texte du prompt où `__TEXT__` sera remplacé par ta sélection. **=> penser à modifier le prompt pour un résumé adapté**.
+- `DEFAULT_LANGUAGE` : `"fr"` ou `"en"` (langue sélectionnée au premier lancement).
+- `PROMPT_TEMPLATE_FR` : modèle de prompt utilisé pour les résumés en français.
+- `PROMPT_TEMPLATE_EN` : modèle de prompt utilisé pour les résumés en anglais.
 - `MAX_CHARS` : 0 (= pas de limite) ou un entier pour tronquer la sélection.
 
 ---

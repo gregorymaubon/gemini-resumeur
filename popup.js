@@ -1,9 +1,10 @@
 /*
- * popup.js (v1.2)
+ * popup.js (v1.3)
  * --------
  * Enriched interface logic:
+ *  - Multilingual support (French & English prompt templates)
  *  - Gemini Streaming (real-time results)
- *  - Local History (last 10 summaries)
+ *  - Local History (last 10 summaries with language badge)
  *  - Token usage tracking (sent/received)
  */
 
@@ -19,17 +20,38 @@ const historyList = $("historyList");
 const usageEl = $("usage");
 const tokensSentEl = $("tokensSent");
 const tokensReceivedEl = $("tokensReceived");
+const langFrBtn = $("langFr");
+const langEnBtn = $("langEn");
 
 // Config
 const CFG = (window && window.GEMINI_CONFIG) || {};
 const API_KEY = CFG.API_KEY;
 const MODEL = CFG.MODEL || "gemini-2.0-flash";
 const TEMPERATURE = typeof CFG.TEMPERATURE === "number" ? CFG.TEMPERATURE : 0.3;
-const PROMPT_TEMPLATE = CFG.PROMPT_TEMPLATE || "__TEXT__";
 const MAX_CHARS = Number(CFG.MAX_CHARS || 0);
 
 let currentSelection = "";
+let currentLang = CFG.DEFAULT_LANGUAGE || "fr";
 let abortController = null;
+
+/**
+ * Gets prompt template depending on chosen language.
+ */
+function getPromptTemplate(lang) {
+  if (lang === "en") {
+    return CFG.PROMPT_TEMPLATE_EN || CFG.PROMPT_TEMPLATE || "__TEXT__";
+  }
+  return CFG.PROMPT_TEMPLATE_FR || CFG.PROMPT_TEMPLATE || "__TEXT__";
+}
+
+/**
+ * Updates UI active button state for language selector.
+ */
+function updateLangUI(lang) {
+  currentLang = lang;
+  if (langFrBtn) langFrBtn.classList.toggle("active", lang === "fr");
+  if (langEnBtn) langEnBtn.classList.toggle("active", lang === "en");
+}
 
 // Initialization
 document.addEventListener("DOMContentLoaded", () => {
@@ -37,8 +59,12 @@ document.addEventListener("DOMContentLoaded", () => {
     statusEl.textContent = "⛔ Please add your API key in config.js.";
     return;
   }
-  loadHistory();
-  runSummarizeFlow(true);
+
+  chrome.storage.local.get({ selectedLang: currentLang }, (data) => {
+    updateLangUI(data.selectedLang || currentLang);
+    loadHistory();
+    runSummarizeFlow(true);
+  });
 });
 
 /**
@@ -166,8 +192,9 @@ async function runSummarizeFlow(auto = false) {
       return;
     }
 
-    statusEl.textContent = "Writing...";
-    const prompt = PROMPT_TEMPLATE.replace("__TEXT__", MAX_CHARS > 0 ? currentSelection.slice(0, MAX_CHARS) : currentSelection);
+    statusEl.textContent = currentLang === "fr" ? "Rédaction..." : "Writing...";
+    const template = getPromptTemplate(currentLang);
+    const prompt = template.replace("__TEXT__", MAX_CHARS > 0 ? currentSelection.slice(0, MAX_CHARS) : currentSelection);
 
     let fullSummary = "";
     usageEl.hidden = true;
@@ -185,7 +212,7 @@ async function runSummarizeFlow(auto = false) {
     }
 
     statusEl.textContent = "";
-    saveToHistory(fullSummary);
+    saveToHistory(fullSummary, currentLang);
   } catch (e) {
     if (e.name === 'AbortError') return;
     statusEl.textContent = e?.message || String(e);
@@ -193,15 +220,16 @@ async function runSummarizeFlow(auto = false) {
 }
 
 /**
- * History: Save summary.
+ * History: Save summary with language metadata.
  */
-async function saveToHistory(summary) {
+async function saveToHistory(summary, lang = "fr") {
   if (!summary) return;
   chrome.storage.local.get({ history: [] }, (data) => {
     let history = data.history;
     const newItem = {
       date: new Date().toLocaleString('en-US'),
       summary: summary,
+      lang: lang.toUpperCase(),
       timestamp: Date.now()
     };
     history.unshift(newItem);
@@ -230,8 +258,12 @@ function displayHistory(history) {
   history.forEach((item) => {
     const div = document.createElement("div");
     div.className = "history-item";
+    const langBadge = item.lang ? `<span class="history-lang">${item.lang}</span>` : "";
     div.innerHTML = `
-      <span class="history-date">${item.date}</span>
+      <div class="history-date-row">
+        <span class="history-date">${item.date}</span>
+        ${langBadge}
+      </div>
       <div class="history-preview">${item.summary}</div>
     `;
     div.onclick = () => {
@@ -243,6 +275,20 @@ function displayHistory(history) {
     historyList.appendChild(div);
   });
 }
+
+// Event Listeners for Language Selection
+function setLanguage(lang) {
+  if (currentLang === lang) return;
+  updateLangUI(lang);
+  chrome.storage.local.set({ selectedLang: lang }, () => {
+    if (currentSelection) {
+      runSummarizeFlow(false);
+    }
+  });
+}
+
+if (langFrBtn) langFrBtn.onclick = () => setLanguage("fr");
+if (langEnBtn) langEnBtn.onclick = () => setLanguage("en");
 
 // Event Listeners
 $("refreshSel").onclick = () => runSummarizeFlow(true);

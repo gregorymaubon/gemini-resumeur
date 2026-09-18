@@ -30,16 +30,29 @@ window.GEMINI_CONFIG = {
   TEMPERATURE: 0.3,
 
   /**
-   * Modèle de prompt :
-   * - Remplacer __TEXT__ par le texte sélectionné.
-   * - Garder consignes : 1 seul paragraphe en FR, 3–5 phrases, pas de puces/titres.
+   * Langue par défaut ('fr' ou 'en').
    */
-  PROMPT_TEMPLATE: [
+  DEFAULT_LANGUAGE: "fr",
+
+  /**
+   * Modèles de prompt par langue :
+   * - Remplacer __TEXT__ par le texte sélectionné.
+   */
+  PROMPT_TEMPLATE_FR: [
     "Tu es un assistant concis.",
     "Consigne : Résume le texte ci-dessous en UN SEUL paragraphe en français (3 à 5 phrases),",
     "clair, fidèle et synthétique, sans puces, sans titres, sans ajout d’informations externes.",
     "",
     "Texte :",
+    "__TEXT__"
+  ].join("\n"),
+
+  PROMPT_TEMPLATE_EN: [
+    "You are a concise assistant.",
+    "Instruction: Summarize the text below in ONE SINGLE paragraph in English (3 to 5 sentences),",
+    "clear, faithful, and synthetic, without bullet points, titles, or external info.",
+    "",
+    "Text:",
     "__TEXT__"
   ].join("\n"),
 

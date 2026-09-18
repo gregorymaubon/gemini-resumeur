@@ -1,5 +1,17 @@
 # Changelog - Gemini Summarizer
 
+## [1.3] - 2026-09-18
+
+### Added
+- **Multilingual Support (FR / EN)**: Added language selection toggle buttons (`🇫🇷 FR` / `🇬🇧 EN`) directly in the header.
+- **Language Prompts**: Integrated dedicated French (`PROMPT_TEMPLATE_FR`) and English (`PROMPT_TEMPLATE_EN`) prompts based on an expert journalist persona.
+- **Language Persistence**: Automatic saving and retrieval of user language preference via `chrome.storage.local`.
+- **History Metadata**: Added language badge indicators (`FR` / `EN`) to history entries.
+
+### Changed
+- **UI Update**: Displayed version 1.3 in the header with a modern segmented pill control.
+- **Config**: Added `DEFAULT_LANGUAGE`, `PROMPT_TEMPLATE_FR`, and `PROMPT_TEMPLATE_EN` to `config.js` and `config.sample.js`.
+
 ## [1.2] - 2026-04-24
 
 ### Added
