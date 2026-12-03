@@ -1,11 +1,12 @@
 /*
- * popup.js (v1.3)
+ * popup.js (v1.4.1)
  * --------
  * Enriched interface logic:
  *  - Multilingual support (French & English prompt templates)
  *  - Gemini Streaming (real-time results)
  *  - Local History (last 10 summaries with language badge)
  *  - Token usage tracking (sent/received)
+ *  - Local API Key settings storage (chrome.storage.local)
  */
 
 const $ = (id) => document.getElementById(id);
@@ -23,13 +24,22 @@ const tokensReceivedEl = $("tokensReceived");
 const langFrBtn = $("langFr");
 const langEnBtn = $("langEn");
 
+// Settings DOM Elements
+const settingsBtn = $("toggleSettings");
+const settingsContainer = $("settingsContainer");
+const apiKeyInput = $("apiKeyInput");
+const toggleApiKeyVisibilityBtn = $("toggleApiKeyVisibility");
+const saveApiKeyBtn = $("saveApiKey");
+const settingsStatusEl = $("settingsStatus");
+
 // Config
 const CFG = (window && window.GEMINI_CONFIG) || {};
-const API_KEY = CFG.API_KEY;
-const MODEL = CFG.MODEL || "gemini-2.0-flash";
+const DEFAULT_MODEL = "gemini-2.5-flash";
+const MODEL = CFG.MODEL || DEFAULT_MODEL;
 const TEMPERATURE = typeof CFG.TEMPERATURE === "number" ? CFG.TEMPERATURE : 0.3;
 const MAX_CHARS = Number(CFG.MAX_CHARS || 0);
 
+let activeApiKey = "";
 let currentSelection = "";
 let currentLang = CFG.DEFAULT_LANGUAGE || "fr";
 let abortController = null;
@@ -53,16 +63,44 @@ function updateLangUI(lang) {
   if (langEnBtn) langEnBtn.classList.toggle("active", lang === "en");
 }
 
+/**
+ * Toggles the settings panel visibility.
+ */
+function toggleSettingsPanel(forceShow) {
+  if (typeof forceShow === "boolean") {
+    settingsContainer.hidden = !forceShow;
+  } else {
+    settingsContainer.hidden = !settingsContainer.hidden;
+  }
+  settingsBtn.classList.toggle("active", !settingsContainer.hidden);
+  if (!settingsContainer.hidden) {
+    historyContainer.hidden = true;
+    apiKeyInput.focus();
+  }
+}
+
 // Initialization
 document.addEventListener("DOMContentLoaded", () => {
-  if (!API_KEY || API_KEY.includes("VOTRE_CLE_API_GEMINI_ICI")) {
-    statusEl.textContent = "⛔ Please add your API key in config.js.";
-    return;
-  }
-
-  chrome.storage.local.get({ selectedLang: currentLang }, (data) => {
+  chrome.storage.local.get({ selectedLang: currentLang, geminiApiKey: "" }, (data) => {
     updateLangUI(data.selectedLang || currentLang);
     loadHistory();
+
+    const storedKey = (data.geminiApiKey || "").trim();
+    const configKey = (CFG.API_KEY || "").trim();
+    const isValidConfigKey = configKey && !configKey.includes("VOTRE_CLE_API_GEMINI_ICI");
+
+    activeApiKey = storedKey || (isValidConfigKey ? configKey : "");
+
+    if (activeApiKey) {
+      apiKeyInput.value = activeApiKey;
+    }
+
+    if (!activeApiKey) {
+      statusEl.textContent = "⚙️ Please enter your Gemini API key in Settings.";
+      toggleSettingsPanel(true);
+      return;
+    }
+
     runSummarizeFlow(true);
   });
 });
@@ -100,6 +138,10 @@ async function getPageSelection() {
  * Streaming Gemini API call.
  */
 async function* streamGemini(prompt) {
+  if (!activeApiKey) {
+    throw new Error("API key missing. Click ⚙️ to configure it.");
+  }
+
   if (abortController) abortController.abort();
   abortController = new AbortController();
 
@@ -109,7 +151,7 @@ async function* streamGemini(prompt) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-goog-api-key": API_KEY
+      "x-goog-api-key": activeApiKey
     },
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
@@ -179,6 +221,12 @@ async function* streamGemini(prompt) {
  */
 async function runSummarizeFlow(auto = false) {
   try {
+    if (!activeApiKey) {
+      statusEl.textContent = "⚙️ Please enter your API key in Settings.";
+      toggleSettingsPanel(true);
+      return;
+    }
+
     statusEl.textContent = auto ? "Reading selection..." : "Processing...";
     outputEl.hidden = false;
     outputEl.textContent = "";
@@ -192,7 +240,7 @@ async function runSummarizeFlow(auto = false) {
       return;
     }
 
-    statusEl.textContent = currentLang === "fr" ? "Rédaction..." : "Writing...";
+    statusEl.textContent = "Writing...";
     const template = getPromptTemplate(currentLang);
     const prompt = template.replace("__TEXT__", MAX_CHARS > 0 ? currentSelection.slice(0, MAX_CHARS) : currentSelection);
 
@@ -214,7 +262,7 @@ async function runSummarizeFlow(auto = false) {
     statusEl.textContent = "";
     saveToHistory(fullSummary, currentLang);
   } catch (e) {
-    if (e.name === 'AbortError') return;
+    if (e.name === "AbortError") return;
     statusEl.textContent = e?.message || String(e);
   }
 }
@@ -227,7 +275,7 @@ async function saveToHistory(summary, lang = "fr") {
   chrome.storage.local.get({ history: [] }, (data) => {
     let history = data.history;
     const newItem = {
-      date: new Date().toLocaleString('en-US'),
+      date: new Date().toLocaleString(),
       summary: summary,
       lang: lang.toUpperCase(),
       timestamp: Date.now()
@@ -290,6 +338,47 @@ function setLanguage(lang) {
 if (langFrBtn) langFrBtn.onclick = () => setLanguage("fr");
 if (langEnBtn) langEnBtn.onclick = () => setLanguage("en");
 
+// Event Listeners for Settings
+settingsBtn.onclick = () => toggleSettingsPanel();
+
+toggleApiKeyVisibilityBtn.onclick = () => {
+  if (apiKeyInput.type === "password") {
+    apiKeyInput.type = "text";
+    toggleApiKeyVisibilityBtn.textContent = "🔒";
+  } else {
+    apiKeyInput.type = "password";
+    toggleApiKeyVisibilityBtn.textContent = "👁️";
+  }
+};
+
+saveApiKeyBtn.onclick = () => {
+  const enteredKey = apiKeyInput.value.trim();
+  if (!enteredKey) {
+    settingsStatusEl.className = "settings-status error";
+    settingsStatusEl.textContent = "Please enter a valid API key.";
+    return;
+  }
+
+  chrome.storage.local.set({ geminiApiKey: enteredKey }, () => {
+    activeApiKey = enteredKey;
+    settingsStatusEl.className = "settings-status success";
+    settingsStatusEl.textContent = "API key saved successfully!";
+    setTimeout(() => {
+      settingsStatusEl.textContent = "";
+      toggleSettingsPanel(false);
+      if (!outputEl.textContent) {
+        runSummarizeFlow(true);
+      }
+    }, 1200);
+  });
+};
+
+apiKeyInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    saveApiKeyBtn.click();
+  }
+});
+
 // Event Listeners
 $("refreshSel").onclick = () => runSummarizeFlow(true);
 $("summarize").onclick = () => runSummarizeFlow(false);
@@ -304,4 +393,8 @@ $("copy").onclick = async () => {
 
 historyBtn.onclick = () => {
   historyContainer.hidden = !historyContainer.hidden;
+  if (!historyContainer.hidden) {
+    settingsContainer.hidden = true;
+    settingsBtn.classList.remove("active");
+  }
 };

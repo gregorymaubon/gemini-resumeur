@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Summary (Gemini)</title>
+    <title>Gemini Resumeur</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!--
-      On charge d'abord la configuration (API_KEY, MODEL, PROMPT_TEMPLATE),
+      On charge d'abord la configuration (MODEL, PROMPT_TEMPLATE, etc.),
       puis la logique (popup.js) qui s'appuie dessus.
     -->
     <script src="config.js"></script>
@@ -21,6 +21,8 @@
         --border: #d8dce4;
         --hover: #ebedf2;
         --shadow: 0 2px 6px rgba(11,36,251,0.08), 0 1px 3px rgba(0,0,0,0.1);
+        --success: #137333;
+        --error: #d93025;
       }
       body { 
         font: 14px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
@@ -59,6 +61,12 @@
         margin-left: 2px;
       }
       
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
       .lang-selector {
         display: flex;
         background: #e8eaed;
@@ -88,6 +96,30 @@
         font-weight: 600;
         box-shadow: 0 1px 2px rgba(0,0,0,0.12);
       }
+
+      .icon-btn {
+        padding: 4px 7px;
+        font-size: 15px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: 6px;
+        cursor: pointer;
+        color: var(--text);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s;
+        line-height: 1;
+      }
+      .icon-btn:hover {
+        background: var(--hover);
+        border-color: #bdc1c6;
+      }
+      .icon-btn.active {
+        background: var(--hover);
+        border-color: var(--primary);
+        color: var(--primary);
+      }
       
       .row { display: flex; gap: 8px; margin-bottom: 12px; }
       button { 
@@ -109,6 +141,59 @@
       button#summarize { background: var(--primary); color: white; border: none; }
       button#summarize:hover { background: var(--primary-hover); box-shadow: 0 2px 4px rgba(11,36,251,0.25); }
       
+      /* Settings Panel */
+      #settingsContainer {
+        margin-bottom: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        box-shadow: var(--shadow);
+      }
+      .settings-title {
+        font-weight: 600;
+        font-size: 13px;
+        margin-bottom: 8px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .settings-desc {
+        font-size: 11px;
+        color: var(--text-light);
+        margin-bottom: 10px;
+        line-height: 1.4;
+      }
+      .settings-input-group {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .settings-input {
+        flex: 1;
+        padding: 6px 10px;
+        font-size: 12px;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        outline: none;
+        font-family: monospace;
+      }
+      .settings-input:focus {
+        border-color: var(--primary);
+      }
+      .settings-btn {
+        flex: initial;
+        padding: 6px 12px;
+        font-size: 12px;
+      }
+      .settings-status {
+        font-size: 11px;
+        margin-top: 4px;
+        min-height: 15px;
+      }
+      .settings-status.success { color: var(--success); }
+      .settings-status.error { color: var(--error); }
+
       .result-container { position: relative; }
       .result { 
         white-space: pre-wrap; 
@@ -121,7 +206,6 @@
         box-shadow: inset 0 1px 2px rgba(0,0,0,0.03);
       }
       .muted { font-size: 12px; color: var(--text-light); margin-bottom: 8px; min-height: 18px; font-style: italic; }
-      
       
       /* History Panel */
       #historyContainer { 
@@ -191,12 +275,29 @@
       <div class="header-row">
         <div class="header-brand">
           <img src="gregorymaubon.jpg" alt="Logo" class="header-logo" />
-          <h3>Gemini Summary <span class="version-tag">v1.3</span></h3>
+          <h3>Gemini Resumeur <span class="version-tag">v1.4.1</span></h3>
         </div>
-        <div class="lang-selector">
-          <button type="button" id="langFr" class="lang-btn active" data-lang="fr" title="Résumé en français">🇫🇷 FR</button>
-          <button type="button" id="langEn" class="lang-btn" data-lang="en" title="Summary in English">🇬🇧 EN</button>
+        <div class="header-actions">
+          <div class="lang-selector">
+            <button type="button" id="langFr" class="lang-btn active" data-lang="fr" title="Summary in French">🇫🇷 FR</button>
+            <button type="button" id="langEn" class="lang-btn" data-lang="en" title="Summary in English">🇬🇧 EN</button>
+          </div>
+          <button type="button" id="toggleSettings" class="icon-btn" title="Settings (API Key)">⚙️</button>
         </div>
+      </div>
+
+      <!-- Settings Panel -->
+      <div id="settingsContainer" hidden>
+        <div class="settings-title">⚙️ API Key Configuration</div>
+        <div class="settings-desc">
+          Enter your Google Gemini API key (AI Studio). It is stored locally and securely in your browser.
+        </div>
+        <div class="settings-input-group">
+          <input type="password" id="apiKeyInput" class="settings-input" placeholder="AIzaSy..." autocomplete="off" />
+          <button type="button" id="toggleApiKeyVisibility" class="icon-btn" title="Show/Hide">👁️</button>
+          <button type="button" id="saveApiKey" class="settings-btn">Save</button>
+        </div>
+        <div id="settingsStatus" class="settings-status"></div>
       </div>
       
       <div class="row">
@@ -216,14 +317,13 @@
         </div>
       </div>
 
-
       <div id="historyContainer" hidden>
         <div id="historyList"></div>
       </div>
 
       <footer class="footer-brand">
         <img src="gregorymaubon.jpg" alt="Grégory Maubon" class="footer-logo" />
-        <span>Développé par <strong>Grégory Maubon</strong></span>
+        <span>Developed by <strong>Grégory Maubon</strong></span>
       </footer>
 
       <textarea id="selectionRaw"></textarea>

@@ -1,4 +1,23 @@
-# Changelog - Gemini Summarizer
+# Changelog - Gemini Resumeur
+
+## [1.4.1] - 2026-12-03
+
+### Changed
+- **Full English UI**: Translated all remaining French UI labels, tooltips, status messages, settings panel text, and footer attribution into English (`popup.html`, `popup.js`, `manifest.json`).
+- **Official Naming Consistency**: Standardized the official application name as **Gemini Resumeur** across `manifest.json`, `popup.html`, `CHANGELOG.md`, `README.md`, and promotional assets.
+- **Version Update**: Incremented extension version to `1.4.1`.
+
+## [1.4] - 2026-11-27
+
+### Added
+- **Settings Panel (API Key Management)**: Added a settings icon button (`⚙️`) in the header allowing users to easily configure their Google Gemini API key directly from the popup UI.
+- **Local Browser Storage for API Key**: The API key is now securely saved locally in the browser using `chrome.storage.local` and automatically used for all subsequent requests.
+- **Show/Hide API Key Toggle**: An eye icon button (`👁️` / `🔒`) to toggle visibility when typing or verifying the API key.
+- **Onboarding Flow**: The settings panel automatically opens with an informative message if no API key is detected upon extension launch.
+
+### Changed
+- **Chrome Web Store Readiness**: Users no longer need to manually edit code files or copy `config.sample.js` to enter their credentials, making the extension ready for distribution on the Google Chrome Web Store.
+- **UI Update**: Version incremented to 1.4 in header, manifest, and documentation.
 
 ## [1.3] - 2026-09-18
 
@@ -32,4 +51,3 @@
 
 ## [1.0] - Previous
 - Initial version with simple summarization via Gemini (non-streaming REST method).
-

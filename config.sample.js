@@ -1,27 +1,17 @@
 /**
- * FICHIER DE CONFIGURATION (client)
+ * FICHIER DE CONFIGURATION (client / optionnel)
  * ---------------------------------
- * ⚠️ Usage perso uniquement : la clé API est lisible côté client.
- * Place ce fichier à la racine du dossier de l’extension.
- * Dans popup.html, ce fichier est chargé AVANT popup.js.
- *
- * Astuce : garde "config.sample.js" sous contrôle de version et
- *          n’ajoute "config.js" que en local (gitignore).
+ * Ce fichier définit les paramètres par défaut de l'extension.
+ * La clé API est désormais saisie directement dans l'interface (icône ⚙️)
+ * et stockée localement dans le navigateur (chrome.storage.local).
  */
 
 window.GEMINI_CONFIG = {
   /**
-   * Clé API Gemini (Google AI Studio).
-   * ➜ README.md > "Obtenir une clé API Gemini"
-   */
-  API_KEY: "VOTRE_CLE_API_GEMINI_ICI",
-
-  /**
    * Modèle Gemini utilisé.
    * `gemini-2.5-flash` est rapide et économique.
-   * Tu peux figer une révision si besoin (ex. "gemini-2.5-flash-001").
    */
-  MODEL: "gemini-2.5-flash",
+  MODEL: "gemini-3.5-flash-lite",
 
   /**
    * Température de génération (0.0 à ~1.0).
@@ -39,21 +29,57 @@ window.GEMINI_CONFIG = {
    * - Remplacer __TEXT__ par le texte sélectionné.
    */
   PROMPT_TEMPLATE_FR: [
-    "Tu es un assistant concis.",
-    "Consigne : Résume le texte ci-dessous en UN SEUL paragraphe en français (3 à 5 phrases),",
-    "clair, fidèle et synthétique, sans puces, sans titres, sans ajout d’informations externes.",
-    "",
-    "Texte :",
-    "__TEXT__"
+    "<role>",
+    "Tu es maintenant un journaliste avec plus de 20 ans d'expérience.",
+    "Tu es particulièrement reconnu dans le monde de la technologie, de l'informatique et du numérique.",
+    "Tu as un vrai souci de l'exactitude des faits et à la clarté de l'information.",
+    "</role>",
+    "<tache>",
+    "Tu vas prendre le temps de lire le texte présent dans la partie [texte] et m'en faire un résumé.",
+    "</tache>",
+    "<instruction>",
+    "Il est important que tu suives précisément la liste des instructions suivantes :",
+    "1. Rédige un résumé simple en français, destiné à un lecteur non spécialiste.",
+    "2. La longueur du résumé doit être de un paragraphe et d'un maximum de 150 mots.",
+    "</instruction>",
+    "<contrainte>",
+    "Ne pas inventer d'informations ni extrapoler. Rester absolument fidèle aux informations présentes dans le [texte] initial.",
+    "Ne pas utiliser de tirets cadratin ou demi-cadratin à l'intérieur du texte.",
+    "Éviter les tournures marketing, les phrases d'accroche artificielles, et les adjectifs subjectifs ou non informatifs.",
+    "Ne jamais poser de questions rhétoriques.",
+    "Ne pas employer de mots ou expressions emphatiques tels que 'plonger dans', 'changer la donne', etc.",
+    "Adopter un style sobre, précis, factuel.",
+    "</contrainte>",
+    "<texte>",
+    "__TEXT__",
+    "</texte>"
   ].join("\n"),
 
   PROMPT_TEMPLATE_EN: [
-    "You are a concise assistant.",
-    "Instruction: Summarize the text below in ONE SINGLE paragraph in English (3 to 5 sentences),",
-    "clear, faithful, and synthetic, without bullet points, titles, or external info.",
-    "",
-    "Text:",
-    "__TEXT__"
+    "<role>",
+    "You are now a journalist with over 20 years of experience.",
+    "You are particularly recognized in the world of technology, IT, and digital tech.",
+    "You pay careful attention to factual accuracy and clarity of information.",
+    "</role>",
+    "<task>",
+    "Take the time to read the text in the [texte] section and provide a summary of it.",
+    "</task>",
+    "<instruction>",
+    "It is important that you strictly follow the list of instructions below:",
+    "1. Write a simple summary in English, intended for a non-specialist reader.",
+    "2. The length of the summary must be one paragraph and a maximum of 150 words.",
+    "</instruction>",
+    "<constraint>",
+    "Do not invent information or extrapolate. Remain strictly faithful to the information present in the initial [texte].",
+    "Do not use em-dashes or en-dashes inside the text.",
+    "Avoid marketing jargon, artificial hook sentences, and subjective or uninformative adjectives.",
+    "Never ask rhetorical questions.",
+    "Do not use emphatic words or expressions such as 'deep dive into', 'game changer', etc.",
+    "Adopt a restrained, precise, and factual style.",
+    "</constraint>",
+    "<texte>",
+    "__TEXT__",
+    "</texte>"
   ].join("\n"),
 
   /**

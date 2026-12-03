@@ -1,96 +1,80 @@
-# gemini-resumeur
-Résumé avec Gemini – Extension Chrome - utilisation personnelle uniquement
+# Gemini Resumeur (Chrome Extension)
 
-Une mini-extension **personnelle** qui :
-- lit le **texte sélectionné** dans l’onglet actif,
-- permet de choisir la **langue du résumé** (🇫🇷 **Français** ou 🇬🇧 **Anglais**) via des boutons bascules dans l'en-tête,
-- demande à **Gemini** (Google AI) un résumé sous forme de paragraphe rédigé selon un rôle de journaliste expérimenté, avec streaming en temps réel,
-- l’affiche dans le **popup**, avec un bouton **Copier**, le suivi des tokens et un historique des 10 derniers résumés.
-
-> ⚠️ Cette version met la **clé API en clair côté client** (usage perso uniquement).
-> Pour une utilisation publique, utilise un **proxy serveur** et ne stocke pas la clé dans l’extension.
+A modern, intuitive Chrome extension ready for the **Chrome Web Store** that:
+- reads the **selected text** in the active tab,
+- lets you enter and store your **Gemini API key directly in the extension** (saved locally in your browser),
+- lets you choose the **summary language** (🇫🇷 **French** or 🇬🇧 **English**) via toggle buttons in the header,
+- requests a single-paragraph summary from **Gemini** (Google AI) written in the style of an experienced journalist, with real-time streaming,
+- displays the result in the **popup**, along with a **Copy** button, token usage tracking, and a history of the last 10 summaries.
 
 ---
 
-## Fonctionnement
+## ✨ Key Features
 
-- **Manifest V3**, aucun background ni content script permanents.
-- Le popup appelle `chrome.scripting.executeScript` pour récupérer la sélection.
-- L’appel réseau se fait en streaming SSE vers `.../models/<MODEL>:streamGenerateContent` avec l’en-tête `x-goog-api-key`.
-- La préférence de langue est automatiquement conservée via `chrome.storage.local`.
-
----
-
-## Arborescence
-
-gemini-resumeur/  
-├─ manifest.json  
-├─ popup.html  
-├─ popup.js  
-├─ config.sample.js ← copie/renomme en config.js et remplis ta clé  
-├─ CHANGELOG.md  
-└─ README.md  
+- ⚙️ **Self-Contained API Key Management**: Configure your Google Gemini API key directly from the interface via the settings icon. The key is stored locally on your machine using `chrome.storage.local`.
+- ⚡ **Real-Time Streaming**: Progressive display of the summary powered by the Gemini `streamGenerateContent` API.
+- 🌐 **Bilingual Support (FR / EN)**: Switch the prompt and summary language in one click.
+- 📜 **Local History**: Quick access to the last 10 summaries with timestamps and language badges.
+- 📊 **Token Tracking**: Displays the number of tokens sent and received.
+- 🔒 **Privacy-First**: Your requests and API key never pass through any third-party intermediary server; they are sent directly to Google's official APIs.
 
 ---
 
-## Installation
+## 🛠️ Installation & Getting Started
 
-1. Télécharge/clone ce dossier.
-2. **Copie** `config.sample.js` en `config.js` et **édite** la clé API et, si souhaité, le modèle / prompts.
-3. Ouvre Chrome → `chrome://extensions/` → active **Mode développeur**.
-4. Clique **Charger l’extension non empaquetée** → choisis le dossier.
-5. Sur une page web, **sélectionne** du texte → ouvre le **popup** de l’extension :
-   - *Choix de langue* : Bascule entre 🇫🇷 FR et 🇬🇧 EN.
-   - *Relire la sélection* : recharge la sélection courante.
-   - *Résumer* : envoie à Gemini et affiche le résumé en direct.
-   - *Copier* : copie le résumé.
-   - *Historique (⌛)* : affiche les 10 derniers résumés générés avec le badge de langue.
+### Installing from Source (Developer Mode)
+1. Download or clone this folder.
+2. Open Google Chrome and navigate to `chrome://extensions/`.
+3. Enable **Developer mode** (top right).
+4. Click **Load unpacked** and select the `gemini-resumeur` folder.
 
-> Remarque : sur certaines pages (ex. `chrome://`, Web Store, quelques PDFs internes), la sélection ne peut pas être lue.
-
----
-
-## Configuration
-
-Tout est centralisé dans `config.js` (chargé avant `popup.js`) :
-
-- `API_KEY` : ta clé Gemini **(obligatoire)**.
-- `MODEL` : ex. `gemini-3.1-flash-lite` ou `gemini-2.5-flash`.
-- `TEMPERATURE` : 0.3 par défaut (résumés plus contrôlés).
-- `DEFAULT_LANGUAGE` : `"fr"` ou `"en"` (langue sélectionnée au premier lancement).
-- `PROMPT_TEMPLATE_FR` : modèle de prompt utilisé pour les résumés en français.
-- `PROMPT_TEMPLATE_EN` : modèle de prompt utilisé pour les résumés en anglais.
-- `MAX_CHARS` : 0 (= pas de limite) ou un entier pour tronquer la sélection.
+### Configuring the API Key
+1. Click the extension icon in your browser toolbar.
+2. Click the **⚙️ (Settings)** icon in the top-right corner of the popup (the panel opens automatically on first launch if no key is configured).
+3. Enter your Google Gemini API key obtained from [Google AI Studio](https://aistudio.google.com/).
+4. Click **Save**. Your key is saved locally in your browser's storage and reused for every request.
 
 ---
 
-## Obtenir une clé API Gemini
+## 🚀 Usage
 
-1. Va sur **Google AI Studio** (ai.google.dev) et connecte-toi avec un compte Google.
-2. Dans la section **API Keys** (ou **Get API Key**), **crée une clé**.
-3. Copie la clé et colle-la dans `config.js` → `API_KEY: "..."`.
-4. (Optionnel) Vérifie les quotas/limites de ton compte et choisis un **modèle** adapté (ex. `gemini-2.5-flash`).
+1. On any web page, **select** the text you want to summarize.
+2. Click the extension icon to open the popup:
+   - **Language toggle**: Choose 🇫🇷 FR or 🇬🇧 EN.
+   - **🔄 (Refresh)**: Reloads the currently selected text if you changed your selection.
+   - **Summarize**: Starts generating the summary in streaming mode.
+   - **Copy**: Copies the generated summary to your clipboard.
+   - **⌛ (History)**: Shows or hides the list of the last 10 saved summaries.
+   - **⚙️ (Settings)**: Edit or update your API key at any time.
 
-> Astuce : si tu clones le repo, garde `config.sample.js` sous git et **n’ajoute pas** `config.js`.
-
----
-
-## Sécurité & confidentialité (usage perso)
-
-- La **clé API** est incluse dans l’extension (donc lisible). Évite toute diffusion.
-- Le texte sélectionné est envoyé aux serveurs Google pour génération du résumé.
-- Pour une extension **publique** : passe par un **proxy** (Cloudflare Worker, etc.) pour protéger la clé et gérer les CORS.
+> **Note:** On certain restricted browser pages (e.g., `chrome://`, Chrome Web Store), Chrome blocks access to text selections for security reasons.
 
 ---
 
-## Dépannage
+## 🔑 Getting a Gemini API Key
 
-- **Aucune sélection détectée** : vérifie que tu n’es pas sur une page restreinte ; réessaie sur un site web classique.
-- **Erreur Gemini** : clé manquante/incorrecte, quota dépassé, ou modèle indisponible.
-- **Rien ne s’affiche** : ouvre la console DevTools du popup (clic droit sur le popup → Inspecter) pour voir les erreurs.
+1. Go to **Google AI Studio**: [aistudio.google.com](https://aistudio.google.com/).
+2. Sign in with your Google account.
+3. Click **Get API key**, then **Create API key**.
+4. Copy the generated key and paste it into the **Settings (⚙️)** panel of the extension popup.
 
 ---
 
-## Licence
+## 📁 Project Structure
 
-Usage personnel. Adapte/redistribue à tes risques et périls si tu assumes la clé côté client.
+```text
+gemini-resumeur/
+├── manifest.json        # Chrome Extension Manifest V3
+├── popup.html           # Popup user interface (with ⚙️ settings panel)
+├── popup.js             # Application logic, Gemini streaming & local storage management
+├── config.sample.js     # Default configuration template (model, prompts, temperature)
+├── CHANGELOG.md         # Version changelog
+├── README.md            # Complete documentation
+└── resumeur*.png        # Extension icons
+```
+
+---
+
+## 📄 License & Credits
+
+- Developed by **Grégory Maubon**.
