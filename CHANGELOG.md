@@ -1,5 +1,13 @@
 # Changelog - Gemini Resumeur
 
+## [1.4.3] - 2026-12-24
+
+### Fixed
+- **Manifest V3 Compliance (Chrome Web Store "Blue Argon" fix)**: Removed all `innerHTML` usage in `popup.js` (`displayHistory`) and replaced it with safe DOM node creation (`document.createElement`, `replaceChildren`, and `textContent`) so remote API responses stored in history are strictly rendered as plain text without HTML injection risk.
+
+### Changed
+- **Version Update**: Incremented extension version to `1.4.3` across `manifest.json`, `popup.html`, and `popup.js`.
+
 ## [1.4.1] - 2026-12-03
 
 ### Changed

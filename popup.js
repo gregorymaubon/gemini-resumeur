@@ -1,5 +1,5 @@
 /*
- * popup.js (v1.4.1)
+ * popup.js (v1.4.3)
  * --------
  * Enriched interface logic:
  *  - Multilingual support (French & English prompt templates)
@@ -298,24 +298,43 @@ function loadHistory() {
 }
 
 function displayHistory(history) {
-  historyList.innerHTML = "";
-  if (history.length === 0) {
-    historyList.innerHTML = "<div class='muted'>No history.</div>";
+  historyList.replaceChildren();
+  if (!Array.isArray(history) || history.length === 0) {
+    const emptyEl = document.createElement("div");
+    emptyEl.className = "muted";
+    emptyEl.textContent = "No history.";
+    historyList.appendChild(emptyEl);
     return;
   }
+
   history.forEach((item) => {
     const div = document.createElement("div");
     div.className = "history-item";
-    const langBadge = item.lang ? `<span class="history-lang">${item.lang}</span>` : "";
-    div.innerHTML = `
-      <div class="history-date-row">
-        <span class="history-date">${item.date}</span>
-        ${langBadge}
-      </div>
-      <div class="history-preview">${item.summary}</div>
-    `;
+
+    const dateRow = document.createElement("div");
+    dateRow.className = "history-date-row";
+
+    const dateSpan = document.createElement("span");
+    dateSpan.className = "history-date";
+    dateSpan.textContent = String(item?.date ?? "");
+    dateRow.appendChild(dateSpan);
+
+    if (item?.lang) {
+      const langSpan = document.createElement("span");
+      langSpan.className = "history-lang";
+      langSpan.textContent = String(item.lang);
+      dateRow.appendChild(langSpan);
+    }
+
+    const previewDiv = document.createElement("div");
+    previewDiv.className = "history-preview";
+    previewDiv.textContent = String(item?.summary ?? "");
+
+    div.appendChild(dateRow);
+    div.appendChild(previewDiv);
+
     div.onclick = () => {
-      outputEl.textContent = item.summary;
+      outputEl.textContent = String(item?.summary ?? "");
       outputEl.hidden = false;
       historyContainer.hidden = true;
       statusEl.textContent = "Summary loaded from history.";
